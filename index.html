@@ -217,7 +217,7 @@ function render() {
   const app = $("app"), c = cities.find((x) => x.id === curId);
   if (!c) {
     setSky("partly", true);
-    app.innerHTML = `<div class="empty"><div class="big">${icon("partly", true, "")}</div><h1 style="font-weight:600;margin:8px 0 4px">Cielo</h1><div class="sub">Le previsioni del tempo, città per città.</div><button type="button" id="start">Scegli una città</button></div>`;
+    app.innerHTML = `<div class="empty"><div class="big">${icon("partly", true, "")}</div><h1 style="font-weight:600;margin:8px 0 4px">Cielo</h1><div class="sub">${locating ? "Cerco la tua posizione…" : "Le previsioni del tempo, città per città."}</div><button type="button" id="start">Scegli una città</button></div>`;
     $("start").onclick = openSheet; return;
   }
   const head = `<div class="top"><button type="button" class="city" id="cityBtn" aria-label="Cambia città"><b>${esc(c.name)}</b><span>${esc([c.admin, c.country].filter(Boolean).join(", "))}</span></button>
@@ -340,18 +340,40 @@ $("chips").querySelectorAll("button").forEach((b) => b.onclick = () => { const s
 $("close").onclick = closeSheet;
 $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet" && cities.length) closeSheet(); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
-$("locate").onclick = () => {
-  if (!navigator.geolocation) { $("results").innerHTML = `<div class="msg">Questo dispositivo non dà la posizione.</div>`; return; }
-  $("results").innerHTML = `<div class="msg">Cerco la tua posizione…</div>`;
+// ——— Position: the default city at every start ———
+let locating = false;
+async function reverseName(lat, lon) {
+  try { const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=it`); if (!r.ok) return null; const j = await r.json(); return { name: j.city || j.locality || "", region: j.principalSubdivision || "", country: j.countryName || "" }; } catch (e) { return null; }
+}
+function locate(onFail) {
+  if (!navigator.geolocation) { onFail && onFail(); return; }
+  locating = true; if (!cities.find((x) => x.id === curId)) render();
   navigator.geolocation.getCurrentPosition(async (p) => {
     const lat = +p.coords.latitude.toFixed(3), lon = +p.coords.longitude.toFixed(3);
-    choose({ id: "here", name: "La mia posizione", admin: lat.toFixed(2) + ", " + lon.toFixed(2), country: "", lat, lon });
-  }, () => { $("results").innerHTML = `<div class="msg">Posizione non disponibile: controlla i permessi o cerca la città a mano.</div>`; }, { timeout: 10000, maximumAge: 600000 });
+    const prev = cities.find((x) => x.id === "here");
+    const moved = !prev || Math.abs(prev.lat - lat) + Math.abs(prev.lon - lon) > 0.02;
+    const here = { id: "here", lat, lon, name: "La mia posizione", admin: "📍 " + lat.toFixed(2) + ", " + lon.toFixed(2), country: "" };
+    if (prev && !moved) { here.name = prev.name; here.admin = prev.admin; here.t = prev.t; here.code = prev.code; here.day = prev.day; }
+    else { const pl = await reverseName(lat, lon); if (pl && pl.name) { here.name = pl.name; here.admin = "📍 " + [pl.region, pl.country].filter(Boolean).join(", "); } }
+    locating = false;
+    cities = [here, ...cities.filter((x) => x.id !== "here")].slice(0, 12); store.set("cities", cities);
+    const wasCur = curId === "here";
+    curId = "here"; store.set("cur", curId);
+    if (!wasCur || moved) data = null;
+    closeSheet(); load(moved || !wasCur);
+  }, () => { locating = false; render(); onFail && onFail(); }, { timeout: 12000, maximumAge: 300000 });
+}
+$("locate").onclick = () => {
+  $("results").innerHTML = `<div class="msg">Cerco la tua posizione…</div>`;
+  locate(() => { $("results").innerHTML = `<div class="msg">Posizione non disponibile: controlla i permessi o cerca la città a mano.</div>`; });
 };
 
 // refresh when coming back to the app
-document.addEventListener("visibilitychange", () => { if (!document.hidden && data && Date.now() - (data._at || 0) > 10 * 60e3) load(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && data && Date.now() - (data._at || 0) > 10 * 60e3) { if (curId === "here") locate(() => load()); else load(); } });
+const savedCur = curId;
+if (cities.some((x) => x.id === "here")) curId = "here";
 render(); load();
+locate(() => { if (curId !== savedCur) { curId = savedCur; data = null; load(); } });
 if ("serviceWorker" in navigator && /github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>

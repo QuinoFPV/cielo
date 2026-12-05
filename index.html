@@ -341,7 +341,7 @@ function nowcast(d) {
     txt = stop > 0 ? `${W} ora (${what} ${strength(peak)}): smette verso le ${at(stop)}.` : `${W} ora (${what} ${strength(peak)}) e continua per le prossime 2 ore.`;
   } else {
     const st = v.findIndex(wet);
-    if (st < 0) txt = `Niente ${what} nelle prossime 2 ore.`;
+    if (st < 0) txt = snow ? "Niente pioggia né neve nelle prossime 2 ore." : "Niente pioggia nelle prossime 2 ore.";
     else { const mins = Math.max(5, Math.round((new Date(m.time[idx[st]]) - new Date(cu.time)) / 60000)); const end = v.findIndex((x, i) => i > st && !wet(x));
       txt = `${snow ? "Neve" : "Pioggia"} ${strength(Math.max(...mmh.slice(st)))} verso le ${at(st)}, tra circa ${mins} minuti${end > 0 ? `; smette verso le ${at(end)}` : ""}.`; }
   }

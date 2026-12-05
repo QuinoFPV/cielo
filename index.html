@@ -110,6 +110,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #radar .leg i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #88ddee, #0099cc, #0077aa, #005588, #ffee00, #ffaa00, #ff4400, #c10000, #ff00ff); }
 .leaflet-container { font: 11px/1.4 -apple-system, system-ui, sans-serif; }
 .base-dark { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.6); }
+.vs { display: flex; gap: 3px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.vs::-webkit-scrollbar { display: none; }
+.vs div { flex: 1 0 34px; text-align: center; font-size: 11px; color: var(--mut); }
+.vs b { display: block; height: 8px; border-radius: 4px; margin: 4px 2px; }
+.vs svg { width: 16px; height: 16px; display: block; margin: 2px auto 0; }
+.vs span { display: block; color: #fff; font-weight: 600; font-size: 12px; }
+#vela { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; background: linear-gradient(#0f2440, #0b1628); }
+#vela.on { display: flex; }
+#vela .rt { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; }
+#vela .rt b { flex: 1; font-size: 17px; }
+#vela .rt button { border: 0; background: rgba(255,255,255,.14); color: #fff; width: 40px; height: 40px; border-radius: 50%; font-size: 18px; }
+#vbody { flex: 1; overflow-y: auto; padding: 0 14px calc(env(safe-area-inset-bottom) + 20px); -webkit-overflow-scrolling: touch; }
+.vday { margin-top: 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 12px; }
+.vday h3 { margin: 0; font-size: 16px; display: flex; flex-wrap: wrap; gap: 2px 8px; justify-content: space-between; align-items: baseline; }
+.vday h3 small { font-weight: 500; color: var(--mut); font-size: 12px; }
+.vday .sum { margin: 6px 0 8px; font-size: 14px; color: #dbe7f5; }
+.vrow { display: grid; grid-template-columns: 44px 30px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.07); font-size: 14px; }
+.vrow svg { width: 22px; height: 22px; }
+.vrow .kn { font-weight: 700; font-size: 16px; }
+.vrow .kn small { font-weight: 500; color: var(--mut); font-size: 12px; }
+.vrow .chip { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; color: #10202f; white-space: nowrap; }
+.vleg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; font-size: 11px; }
+.vleg span { padding: 3px 8px; border-radius: 999px; color: #10202f; font-weight: 700; }
+.vnote { font-size: 12px; color: var(--mut); margin-top: 14px; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -124,6 +148,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
     <h3>Suggerite</h3>
     <div class="chips" id="chips"></div>
   </div>
+</div>
+<div id="vela" role="dialog" aria-modal="true" aria-label="Previsione per la vela">
+  <div class="rt"><b id="vTitle">Vela</b><button type="button" id="vClose" aria-label="Chiudi">✕</button></div>
+  <div id="vbody"></div>
 </div>
 <div id="radar" role="dialog" aria-modal="true" aria-label="Radar della pioggia">
   <div class="rt"><b id="rTitle">Radar della pioggia</b><button type="button" id="rClose" aria-label="Chiudi">✕</button></div>
@@ -219,7 +247,7 @@ async function fetchForecast(c) {
   const p = new URLSearchParams({
     latitude: c.lat, longitude: c.lon, timezone: "auto", forecast_days: 10, wind_speed_unit: "kmh",
     current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
-    hourly: "temperature_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,apparent_temperature",
+    hourly: "temperature_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,apparent_temperature,wind_direction_10m,wind_gusts_10m",
     minutely_15: "precipitation", forecast_minutely_15: 9, past_minutely_15: 1,
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant,daylight_duration",
   });
@@ -302,6 +330,7 @@ function render() {
     ${notes.length ? `<div class="card alert">${notes.map(esc).join("<br>")}</div>` : ""}
     ${nowcast(data)}
     <div class="card"><h2>🕒 Prossime 24 ore</h2><div class="hours" id="hrs"><div><div style="display:flex">${strip.cells}</div></div></div></div>
+    ${velaCard(data)}
     <div class="card days"><h2>📅 Prossimi 10 giorni</h2>${days}</div>
     <div class="grid" style="margin-top:14px">
       <div class="card"><h2>💨 Vento</h2>${compass(cu.wind_direction_10m)}<div class="v">${r0(cu.wind_speed_10m)} <small style="font-size:14px">km/h</small></div><div class="n">da ${windDir(cu.wind_direction_10m)} · raffiche ${r0(cu.wind_gusts_10m)}<br>${beaufort(cu.wind_speed_10m)}</div></div>
@@ -317,6 +346,7 @@ function render() {
   $("hrs").firstElementChild.insertAdjacentHTML("beforeend", strip.spark);
   bindTop();
   $("radarBtn").onclick = openRadar;
+  if ($("velaBtn")) $("velaBtn").onclick = openVela;
   document.querySelectorAll(".d").forEach((el) => {
     const tog = () => { el.classList.toggle("open"); el.setAttribute("aria-expanded", el.classList.contains("open")); };
     el.onclick = tog; el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } };
@@ -349,6 +379,81 @@ function nowcast(d) {
   const bars = mmh.map((x, i) => `<i class="${wet(v[i]) ? (snow ? "s" : "w") : ""}" style="height:${wet(v[i]) ? Math.max(12, x / top * 100) : 6}%" title="${at(i)}: ${x.toFixed(1)} mm/h"></i>`).join("");
   return `<div class="card nc"><h2>☔ Prossime 2 ore</h2><div class="nct">${esc(txt)}</div><div class="bars">${bars}</div><div class="lbl"><span>Ora</span><span>+30 min</span><span>+1 h</span><span>+1 h 30</span><span>+2 h</span></div>${btn}</div>`;
 }
+
+// ——— Sailing: wind in knots, hour by hour, with a plain-words rating ———
+const KN = 1 / 1.852;
+const RATE = [
+  { k: "calma", c: "#9fb0c3", t: "bonaccia" },
+  { k: "leggero", c: "#b8ec7a", t: "leggero · per chi impara" },
+  { k: "buono", c: "#4fe0a0", t: "buono" },
+  { k: "forte", c: "#ffb347", t: "sostenuto · per esperti" },
+  { k: "troppo", c: "#ff6b5e", t: "troppo vento" },
+];
+function rate(kn, gu) { return gu >= 30 || kn >= 22 ? RATE[4] : kn >= 16 || gu >= 25 ? RATE[3] : kn >= 8 ? RATE[2] : kn >= 4 ? RATE[1] : RATE[0]; }
+const arrow = (dir) => `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${dir + 180} 12 12)"><path d="M12 3 L17 13 L12 11 L7 13Z" fill="#fff"/><rect x="11" y="11" width="2" height="9" rx="1" fill="rgba(255,255,255,.6)"/></g></svg>`;
+function sailHours(d, k) {   // daylight hours of day k: [{i, kn, gu, dir, r}]
+  const hr = d.hourly, dl = d.daily, day = dl.time[k], rise = +dl.sunrise[k].slice(11, 13), set = +dl.sunset[k].slice(11, 13);
+  const out = [];
+  for (let i = 0; i < hr.time.length; i++) {
+    if (!hr.time[i].startsWith(day)) continue;
+    const h = +hr.time[i].slice(11, 13); if (h < rise || h > set) continue;
+    if (k === 0 && hr.time[i].slice(0, 13) < d.current.time.slice(0, 13)) continue;
+    if (hr.wind_gusts_10m == null || hr.wind_direction_10m == null) return [];
+    const kn = hr.wind_speed_10m[i] * KN, gu = hr.wind_gusts_10m[i] * KN, dir = hr.wind_direction_10m[i];
+    out.push({ i, h, kn, gu, dir, r: rate(kn, gu) });
+  }
+  return out;
+}
+function sailSummary(H) {
+  if (!H.length) return "Il sole è già tramontato.";
+  const rank = (x) => ({ buono: 3, leggero: 2, forte: 1, calma: 0, troppo: -1 })[x.r.k];
+  let best = null;
+  for (let a = 0; a < H.length; a++) { let b = a; while (b + 1 < H.length && rank(H[b + 1]) === rank(H[a])) b++; const sc = rank(H[a]) * 10 + (b - a); if (rank(H[a]) > 0 && (!best || sc > best.sc)) best = { a, b, sc }; a = b; }
+  const mx = Math.max(...H.map((x) => x.kn)), gmx = Math.max(...H.map((x) => x.gu));
+  if (H.every((x) => x.r.k === "troppo")) return `Troppo vento: medie fino a ${r0(mx)} nodi, raffiche ${r0(gmx)}. Meglio restare a terra.`;
+  if (!best) return H.some((x) => x.r.k === "troppo") ? `Vento forte e rafficato (raffiche fino a ${r0(gmx)} nodi): solo per esperti, se proprio.` : `Bonaccia quasi tutto il giorno (al massimo ${r0(mx)} nodi).`;
+  const seg = H.slice(best.a, best.b + 1), lo = Math.min(...seg.map((x) => x.kn)), hi = Math.max(...seg.map((x) => x.kn)), g = Math.max(...seg.map((x) => x.gu));
+  const dir = windDir(seg[Math.floor(seg.length / 2)].dir);
+  const span = best.a === best.b ? `verso le ${H[best.a].h}` : `${H[best.a].h}–${H[best.b].h + 1}`;
+  const gust = g - hi >= 10 ? ", rafficato" : "";
+  return `Finestra migliore ${span}: ${r0(lo)}–${r0(hi)} nodi da ${dir}, raffiche ${r0(g)}${gust} (${seg[0].r.t}).`;
+}
+function velaCard(d) {
+  if (!d.hourly.wind_gusts_10m) return "";
+  let H = sailHours(d, 0), when = "oggi";
+  if (!H.length) { H = sailHours(d, 1); when = "domani"; }
+  const strip = H.map((x) => `<div><b style="background:${x.r.c}"></b>${arrow(x.dir)}<span>${r0(x.kn)}</span>${String(x.h).padStart(2, "0")}</div>`).join("");
+  return `<div class="card"><h2>⛵ Vela ${when}</h2><div class="nct" style="font-size:16px;font-weight:600">${esc(sailSummary(H))}</div>${H.length ? `<div class="vs">${strip}</div><div class="lbl" style="font-size:11px;color:var(--mut);margin-top:2px">nodi, ora per ora fino al tramonto</div>` : ""}<button type="button" class="rbtn" id="velaBtn">⛵ Previsione vela per 3 giorni</button></div>`;
+}
+async function openVela() {
+  const c = cities.find((x) => x.id === curId); if (!c || !data || !data.hourly) return;
+  $("vela").classList.add("on"); $("vTitle").textContent = "Vela · " + c.name;
+  const draw = (waves) => {
+    let html = "";
+    const k0 = sailHours(data, 0).length ? 0 : 1;
+    for (let k = k0; k < k0 + 3; k++) {
+      const H = sailHours(data, k), dt = dateOf(data.daily.time[k]);
+      const name = k === 0 ? "Oggi" : k === 1 ? "Domani" : GIORNI[dt.getDay()].replace(/^./, (x) => x.toUpperCase());
+      const rows = H.map((x) => {
+        const w = waves && waves[data.hourly.time[x.i]];
+        return `<div class="vrow"><span>${String(x.h).padStart(2, "0")}:00</span>${arrow(x.dir)}<span class="kn">${r0(x.kn)} <small>nodi · da ${windDir(x.dir)} · raff. ${r0(x.gu)}${w != null ? " · onde " + w.toFixed(1) + " m" : ""}</small></span><span class="chip" style="background:${x.r.c}">${x.r.k}</span></div>`;
+      }).join("");
+      html += `<div class="vday"><h3>${name} <small>${dt.getDate()} ${MESI[dt.getMonth()]} · 🌅 ${hhmm(data.daily.sunrise[k])} · 🌇 ${hhmm(data.daily.sunset[k])}</small></h3><div class="sum">${esc(sailSummary(H))}</div>${rows || ""}</div>`;
+    }
+    html += `<div class="vleg">${RATE.map((r) => `<span style="background:${r.c}">${r.t}</span>`).join("")}</div>
+      <div class="vnote">Vento medio e raffiche a 10 m d'altezza, in nodi (1 nodo = 1,85 km/h). La freccia indica dove va il vento. Le soglie sono indicative per derive e piccoli cabinati: decide sempre lo skipper, guardando il cielo e l'acqua.${waves === null ? "" : waves ? " Onde: altezza significativa dal modello marino di Open-Meteo." : " Le onde compaiono solo vicino al mare."}<br>Sui laghi di montagna e prealpini i venti locali (come l'Ora del pomeriggio) possono essere più forti di quanto dice il modello.</div>`;
+    $("vbody").innerHTML = html;
+  };
+  draw(null);
+  try {
+    const p = new URLSearchParams({ latitude: c.lat, longitude: c.lon, hourly: "wave_height", timezone: "auto", forecast_days: 3 });
+    const j = await (await fetch("https://marine-api.open-meteo.com/v1/marine?" + p)).json();
+    const map = {}; let any = false;
+    (j.hourly?.time || []).forEach((t, i) => { const v = j.hourly.wave_height[i]; if (v != null) { map[t] = v; any = true; } });
+    if ($("vela").classList.contains("on")) draw(any ? map : false);
+  } catch (e) { draw(false); }
+}
+$("vClose").onclick = () => $("vela").classList.remove("on");
 
 // ——— Rain radar (RainViewer, last two hours) on a Leaflet map loaded only when opened ———
 let L_ready = null, rmap = null, rFrames = [], rLayers = [], rPos = 0, rTimer = null, rPlaying = true, rAt = 0, rMarker = null;
@@ -456,7 +561,7 @@ $("chips").innerHTML = SUGG.map((s, i) => `<button type="button" data-i="${i}">$
 $("chips").querySelectorAll("button").forEach((b) => b.onclick = () => { const s = SUGG[+b.dataset.i]; choose({ id: "s-" + s[0], name: s[0], admin: s[3], country: "Italia", lat: s[1], lon: s[2] }); });
 $("close").onclick = closeSheet;
 $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet" && cities.length) closeSheet(); });
-addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); $("radar").classList.remove("on"); clearTimeout(rTimer); } });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); $("radar").classList.remove("on"); $("vela").classList.remove("on"); clearTimeout(rTimer); } });
 // ——— Position: the default city at every start ———
 let locating = false;
 async function reverseName(lat, lon) {

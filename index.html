@@ -328,9 +328,7 @@ function render() {
     <div class="${busy ? "loading" : ""}">
     <div class="hero"><div><div class="t">${r0(cu.temperature_2m)}<sup>°</sup></div><div class="desc">${esc(txt)}</div><div class="sub">Max ${deg(dl.temperature_2m_max[0])} · Min ${deg(dl.temperature_2m_min[0])} · Percepita ${deg(cu.apparent_temperature)}</div></div><div class="ic">${icon(kind, day, "")}</div></div>
     ${notes.length ? `<div class="card alert">${notes.map(esc).join("<br>")}</div>` : ""}
-    ${nowcast(data)}
     <div class="card"><h2>🕒 Prossime 24 ore</h2><div class="hours" id="hrs"><div><div style="display:flex">${strip.cells}</div></div></div></div>
-    ${velaCard(data)}
     <div class="card days"><h2>📅 Prossimi 10 giorni</h2>${days}</div>
     <div class="grid" style="margin-top:14px">
       <div class="card"><h2>💨 Vento</h2>${compass(cu.wind_direction_10m)}<div class="v">${r0(cu.wind_speed_10m)} <small style="font-size:14px">km/h</small></div><div class="n">da ${windDir(cu.wind_direction_10m)} · raffiche ${r0(cu.wind_gusts_10m)}<br>${beaufort(cu.wind_speed_10m)}</div></div>
@@ -340,6 +338,8 @@ function render() {
       <div class="card"><h2>🌅 Alba</h2><div class="v">${hhmm(dl.sunrise[0])}</div><div class="n">domani ${hhmm(dl.sunrise[1])}</div></div>
       <div class="card"><h2>🌇 Tramonto</h2><div class="v">${hhmm(dl.sunset[0])}</div><div class="n">domani ${hhmm(dl.sunset[1])}</div></div>
     </div>
+    ${nowcast(data)}
+    ${velaCard(data)}
     <div class="footer">${toast ? esc(toast) + "<br>" : ""}Aggiornato alle ${String(upd.getHours()).padStart(2, "0")}:${String(upd.getMinutes()).padStart(2, "0")} · ora locale di ${esc(c.name)} (${esc(data.timezone_abbreviation || data.timezone)})<br>Dati meteo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a></div>
     </div>`;
   // spark line under the hourly strip
